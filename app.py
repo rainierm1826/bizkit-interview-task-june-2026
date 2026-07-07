@@ -62,12 +62,19 @@ def parse_date(value):
 
 def rental_days(from_date, to_date):
     """Number of days a rental covers."""
-    return (to_date - from_date).days
+    return (to_date - from_date).days + 1
 
 
 def dates_overlap(start_a, end_a, start_b, end_b):
     """True if date range A overlaps date range B."""
-    return start_b <= start_a <= end_b
+    return start_a <= end_b and start_b <= end_a
+
+
+# function to check if the equipment is under maintenance
+def is_equipment_under_maintenance(equipment_id, status):
+    if status != "maintenance":
+        return False
+    return True
 
 
 def find_conflicting_booking(equipment_id, from_date, to_date, bookings):
@@ -117,6 +124,7 @@ def availability():
         conflict = find_conflicting_booking(item["id"], from_date, to_date, bookings)
         if conflict is None:
             available.append(item)
+        
     return jsonify(available)
 
 
@@ -140,6 +148,13 @@ def create_booking():
             "error": f"{equipment['name']} is already booked from "
                      f"{conflict['from_date']} to {conflict['to_date']}"
         }), 409
+
+    # Check if the equipment is under maintenance
+    maintenance = is_equipment_under_maintenance(equipment["id"], equipment["status"])
+    if maintenance:
+        return jsonify({
+            "error": f"{equipment['name']} is currently under maintenance"
+        }), 400
 
     days = rental_days(from_date, to_date)
     total = equipment["daily_rate"] * days
